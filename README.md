@@ -65,6 +65,20 @@ The middleware is also available as the `basic-auth` alias for individual routes
 - **Statamic full static caching** (`file` driver served directly by nginx) bypasses PHP, so cached pages skip auth. Half-measure static caching is fine.
 - **CDNs**: check that an unauthenticated request returns 401 rather than a cached page. CloudFront includes `Authorization` in the cache key when it forwards it; the 401 response is sent with `Cache-Control: no-store`.
 
+## Health checks
+
+Point ALB and ECS health checks at a route outside the protected groups, or they will get a 401 once auth is enabled. Laravel 11+ has `/up` (`health: '/up'` in `bootstrap/app.php`). Laravel 8–10 apps need to add one in `app/Providers/RouteServiceProvider.php`, outside any middleware group (not in `routes/web.php`):
+
+```php
+$this->routes(function () {
+    Route::get('/up', fn () => response('OK', 200, ['Cache-Control' => 'no-store']));
+
+    // existing api and web groups...
+});
+```
+
+Deploy the route and switch the health checks to `/up` before setting `BASIC_AUTH_ENABLED=true`.
+
 ## Migrating an app with its own `EnforceBasicAuth`
 
 1. Remove the app's middleware class, its registration (`bootstrap/app.php` or `app/Http/Kernel.php`) and its tests.
