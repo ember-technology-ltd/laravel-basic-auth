@@ -112,6 +112,63 @@ class EnforceBasicAuthTest extends TestCase
         $this->post('/webhooks/stripe')->assertOk();
     }
 
+    public function test_it_sends_noindex_on_the_401(): void
+    {
+        $this->get('/page')->assertStatus(401)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_it_sends_noindex_on_authenticated_responses(): void
+    {
+        $this->get('/page', $this->credentials('demo', 'secret'))
+            ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_it_overrides_an_x_robots_tag_set_by_the_app(): void
+    {
+        Route::middleware('web')->get('/indexable', function () {
+            return response('page')->header('X-Robots-Tag', 'index, follow');
+        });
+
+        $response = $this->get('/indexable', $this->credentials('demo', 'secret'));
+
+        $this->assertSame(['noindex, nofollow'], $response->headers->all('x-robots-tag'));
+    }
+
+    public function test_it_sends_noindex_on_excluded_paths(): void
+    {
+        config()->set('basic_auth.except', ['webhooks/*']);
+
+        $this->post('/webhooks/stripe')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_it_sends_noindex_when_failing_open(): void
+    {
+        config()->set('basic_auth.password', '');
+
+        $this->get('/page')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_noindex_can_be_turned_off(): void
+    {
+        config()->set('basic_auth.noindex', false);
+
+        $this->get('/page')->assertStatus(401)->assertHeaderMissing('X-Robots-Tag');
+        $this->get('/page', $this->credentials('demo', 'secret'))->assertOk()->assertHeaderMissing('X-Robots-Tag');
+    }
+
+    public function test_it_does_not_send_noindex_when_disabled(): void
+    {
+        config()->set('basic_auth.enabled', false);
+
+        $this->get('/page')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+    }
+
+    public function test_it_does_not_send_noindex_outside_the_groups(): void
+    {
+        $this->get('/up')->assertOk()->assertHeaderMissing('X-Robots-Tag');
+    }
+
     public function test_the_realm_cannot_break_out_of_the_header(): void
     {
         config()->set('basic_auth.realm', "evil\"realm\r\nX-Injected: 1");
