@@ -7,6 +7,7 @@ Site-wide HTTP basic auth for Laravel and Statamic apps, switched on per environ
 - Protects the `web` middleware group and Statamic's control panel (`statamic.cp`)
 - Leaves Laravel's `/up` health check open (it sits outside both groups)
 - Timing-safe credential check; fails open if enabled without credentials
+- Sends `X-Robots-Tag: noindex, nofollow` while enabled (toggle with `BASIC_AUTH_NOINDEX`)
 
 ## Install
 
@@ -37,8 +38,13 @@ The service provider is auto-discovered.
 | `BASIC_AUTH_USERNAME` | | |
 | `BASIC_AUTH_PASSWORD` | | Inject from Secrets Manager/SSM in ECS |
 | `BASIC_AUTH_REALM` | `Restricted` | Shown in some browsers' login prompt |
+| `BASIC_AUTH_NOINDEX` | `true` | Send `X-Robots-Tag: noindex, nofollow` while auth is enabled |
 
 If `BASIC_AUTH_ENABLED=true` but the username or password is empty, the site stays open rather than locking everyone out.
+
+### Noindex
+
+While `BASIC_AUTH_ENABLED=true`, every response from the protected groups carries `X-Robots-Tag: noindex, nofollow`. That includes the 401 challenge, `except` paths, and the fail-open case (enabled but credentials missing). It overrides any `X-Robots-Tag` the app sets (e.g. via SEO Pro). Set `BASIC_AUTH_NOINDEX=false` to turn it off, e.g. for a soft-launch site you want indexed. It never applies when basic auth is disabled, so production is unaffected. Routes outside the groups (`/up`, `api.php`, Glide) don't get the header.
 
 Keep it disabled in `phpunit.xml`:
 

@@ -5,6 +5,7 @@ namespace Ember\BasicAuth\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class EnforceBasicAuth
 {
@@ -17,6 +18,14 @@ class EnforceBasicAuth
             return $next($request);
         }
 
+        return $this->withNoindex($this->authenticate($request, $next));
+    }
+
+    /**
+     * @return mixed
+     */
+    private function authenticate(Request $request, Closure $next)
+    {
         $except = array_values(array_filter((array) config('basic_auth.except', [])));
 
         if ($except !== [] && $request->is(...$except)) {
@@ -44,6 +53,24 @@ class EnforceBasicAuth
             'WWW-Authenticate' => sprintf('Basic realm="%s", charset="UTF-8"', $this->realm()),
             'Cache-Control' => 'no-store, private',
         ]);
+    }
+
+    /**
+     * Mark every response as not for search engines while auth is enabled,
+     * including excluded paths and the fail-open case, and overriding any
+     * X-Robots-Tag the app (e.g. SEO Pro) set itself.
+     *
+     * @param  mixed  $response
+     * @return mixed
+     */
+    private function withNoindex($response)
+    {
+        if ($response instanceof SymfonyResponse
+            && filter_var(config('basic_auth.noindex', true), FILTER_VALIDATE_BOOLEAN)) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        }
+
+        return $response;
     }
 
     private function realm(): string

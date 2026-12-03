@@ -24,6 +24,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Noindex
+    |--------------------------------------------------------------------------
+    |
+    | While basic auth is enabled, send `X-Robots-Tag: noindex, nofollow` on
+    | every protected response (including the 401, excluded paths and the
+    | fail-open case). Has no effect when basic auth is disabled.
+    |
+    */
+
+    'noindex' => (bool) env('BASIC_AUTH_NOINDEX', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Middleware groups
     |--------------------------------------------------------------------------
     |
